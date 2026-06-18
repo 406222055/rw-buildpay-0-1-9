@@ -30,6 +30,11 @@ function makeId(prefix) {
 
 function seedData() {
   const time = now();
+  const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
+  const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString().split("T")[0];
+  const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0];
+  const inThreeDays = new Date(Date.now() + 3 * 86400000).toISOString().split("T")[0];
+
   return {
     users: [
       { id: "u-owner", name: "林业主", role: "owner", title: "建设单位项目经理" },
@@ -68,6 +73,47 @@ function seedData() {
         ],
         acceptanceRequests: [],
         settlementRequests: [],
+        inspectionRecords: [
+          {
+            id: "i-seed-1",
+            problemDescription: "西侧边坡临边防护缺失，存在人员坠落风险。",
+            rectificationRequirement: "立即搭设高度不低于1.2米的防护栏杆，刷红白警示漆，设置警示标识。",
+            deadline: twoDaysAgo,
+            status: "overdue",
+            statusText: "逾期未回复",
+            reportedBy: "许监理",
+            reportedAt: new Date(Date.now() - 5 * 86400000).toISOString(),
+            rectificationReply: "",
+            rectifiedBy: "",
+            rectifiedAt: ""
+          },
+          {
+            id: "i-seed-2",
+            problemDescription: "部分钢材堆放未架空，直接接触地面，存在锈蚀风险。",
+            rectificationRequirement: "采用木方或型钢垫高架空堆放，离地高度不小于30cm，做好防雨覆盖。",
+            deadline: inThreeDays,
+            status: "pending",
+            statusText: "待整改",
+            reportedBy: "许监理",
+            reportedAt: yesterday,
+            rectificationReply: "",
+            rectifiedBy: "",
+            rectifiedAt: ""
+          },
+          {
+            id: "i-seed-3",
+            problemDescription: "现场临时用电线缆私拉乱接，部分线缆破损裸露。",
+            rectificationRequirement: "立即整改，线缆采用穿管或桥架敷设，破损线缆全部更换，配电箱加装漏电保护器。",
+            deadline: nextWeek,
+            status: "rectified",
+            statusText: "已整改待核验",
+            reportedBy: "许监理",
+            reportedAt: new Date(Date.now() - 10 * 86400000).toISOString(),
+            rectificationReply: "已按要求完成整改，所有破损线缆已更换，配电箱已加装漏电保护器。",
+            rectifiedBy: "周承包",
+            rectifiedAt: new Date(Date.now() - 2 * 86400000).toISOString()
+          }
+        ],
         events: [
           { id: makeId("e"), type: "立项", actor: "系统", message: "项目已进入施工进度跟踪。", createdAt: time }
         ]
@@ -115,6 +161,21 @@ function seedData() {
           }
         ],
         settlementRequests: [],
+        inspectionRecords: [
+          {
+            id: "i-seed-4",
+            problemDescription: "三层走廊灯具安装高度不足，存在碰撞风险。",
+            rectificationRequirement: "调整灯具安装高度至2.8米以上，或采用防护型灯具。",
+            deadline: nextWeek,
+            status: "confirmed",
+            statusText: "已确认",
+            reportedBy: "许监理",
+            reportedAt: new Date(Date.now() - 15 * 86400000).toISOString(),
+            rectificationReply: "已将走廊灯具全部调整至2.9米高度，满足安全要求。",
+            rectifiedBy: "周承包",
+            rectifiedAt: new Date(Date.now() - 12 * 86400000).toISOString()
+          }
+        ],
         events: [
           { id: makeId("e"), type: "验收申请", actor: "周承包", message: "提交教学楼二至四层修缮工程验收。", createdAt: time }
         ]
@@ -180,14 +241,30 @@ function parseBody(req) {
   });
 }
 
+function refreshInspectionStatus(project) {
+  if (!project.inspectionRecords) {
+    project.inspectionRecords = [];
+  }
+  const today = new Date().toISOString().split("T")[0];
+  project.inspectionRecords.forEach(record => {
+    if (record.status === "pending" && record.deadline < today) {
+      record.status = "overdue";
+      record.statusText = "逾期未回复";
+    }
+  });
+}
+
 function publicProject(project) {
+  refreshInspectionStatus(project);
   const latestAcceptance = project.acceptanceRequests[project.acceptanceRequests.length - 1] || null;
   const latestSettlement = project.settlementRequests[project.settlementRequests.length - 1] || null;
+  const overdueCount = project.inspectionRecords.filter(r => r.status === "overdue").length;
   return {
     ...project,
     latestAcceptance,
     latestSettlement,
-    unpaidAmount: Math.max(project.contractAmount - project.paidAmount, 0)
+    unpaidAmount: Math.max(project.contractAmount - project.paidAmount, 0),
+    overdueInspectionCount: overdueCount
   };
 }
 
@@ -261,8 +338,10 @@ async function handleApi(req, res, pathname) {
     const totalPaid = store.projects.reduce((sum, item) => sum + item.paidAmount, 0);
     const pendingAcceptance = store.projects.filter(item => item.status === "acceptance_requested").length;
     const pendingSettlement = store.projects.filter(item => item.status === "settlement_requested").length;
+    const publicProjects = store.projects.map(publicProject);
+    const overdueInspections = publicProjects.reduce((sum, item) => sum + (item.overdueInspectionCount || 0), 0);
     sendJson(res, 200, {
-      projects: store.projects.map(publicProject),
+      projects: publicProjects,
       users: store.users,
       stats: {
         projectCount: store.projects.length,
@@ -270,13 +349,14 @@ async function handleApi(req, res, pathname) {
         totalPaid,
         pendingAcceptance,
         pendingSettlement,
+        overdueInspections,
         averageProgress: Math.round(store.projects.reduce((sum, item) => sum + item.progress, 0) / store.projects.length)
       }
     });
     return;
   }
 
-  const match = pathname.match(/^\/api\/projects\/([^/]+)\/(progress|acceptance|acceptance-review|settlement|settlement-pay)$/);
+  const match = pathname.match(/^\/api\/projects\/([^/]+)\/(progress|acceptance|acceptance-review|settlement|settlement-pay|inspection|inspection-rectify|inspection-confirm)$/);
   if (!match || req.method !== "POST") {
     sendError(res, 404, "接口不存在");
     return;
@@ -419,6 +499,76 @@ async function handleApi(req, res, pathname) {
       project.paidAmount = Math.min(project.contractAmount, project.paidAmount + pending.finalAmount);
       refreshProjectStatus(project);
       appendEvent(project, "结算确认", paidBy, payComment);
+    }
+
+    if (action === "inspection") {
+      const problemDescription = requireText(body.problemDescription, "问题描述");
+      const rectificationRequirement = requireText(body.rectificationRequirement, "整改要求");
+      const deadline = requireText(body.deadline, "整改期限");
+      const reportedBy = requireText(body.reportedBy, "提交人");
+      const today = new Date().toISOString().split("T")[0];
+      const status = deadline < today ? "overdue" : "pending";
+      const statusText = deadline < today ? "逾期未回复" : "待整改";
+      if (!project.inspectionRecords) {
+        project.inspectionRecords = [];
+      }
+      project.inspectionRecords.unshift({
+        id: makeId("i"),
+        problemDescription,
+        rectificationRequirement,
+        deadline,
+        status,
+        statusText,
+        reportedBy,
+        reportedAt: now(),
+        rectificationReply: "",
+        rectifiedBy: "",
+        rectifiedAt: ""
+      });
+      refreshInspectionStatus(project);
+      appendEvent(project, "巡检记录", reportedBy, `新增巡检问题：${problemDescription.slice(0, 50)}${problemDescription.length > 50 ? "..." : ""}`);
+    }
+
+    if (action === "inspection-rectify") {
+      const recordId = requireText(body.recordId, "记录ID");
+      if (!project.inspectionRecords) {
+        project.inspectionRecords = [];
+      }
+      const record = project.inspectionRecords.find(item => item.id === recordId);
+      if (!record) {
+        throw new Error("巡检记录不存在");
+      }
+      if (record.status !== "pending" && record.status !== "overdue") {
+        throw new Error("该记录已处理，不能重复回复");
+      }
+      const rectificationReply = requireText(body.rectificationReply, "整改回复");
+      const rectifiedBy = requireText(body.rectifiedBy, "回复人");
+      record.rectificationReply = rectificationReply;
+      record.rectifiedBy = rectifiedBy;
+      record.rectifiedAt = now();
+      record.status = "rectified";
+      record.statusText = "已整改待核验";
+      refreshInspectionStatus(project);
+      appendEvent(project, "整改回复", rectifiedBy, `回复巡检问题：${record.problemDescription.slice(0, 50)}${record.problemDescription.length > 50 ? "..." : ""}`);
+    }
+
+    if (action === "inspection-confirm") {
+      const recordId = requireText(body.recordId, "记录ID");
+      if (!project.inspectionRecords) {
+        project.inspectionRecords = [];
+      }
+      const record = project.inspectionRecords.find(item => item.id === recordId);
+      if (!record) {
+        throw new Error("巡检记录不存在");
+      }
+      if (record.status !== "rectified") {
+        throw new Error("该记录未提交整改，不能确认");
+      }
+      const confirmedBy = requireText(body.confirmedBy, "确认人");
+      record.status = "confirmed";
+      record.statusText = "已确认";
+      refreshInspectionStatus(project);
+      appendEvent(project, "整改确认", confirmedBy, `确认整改完成：${record.problemDescription.slice(0, 50)}${record.problemDescription.length > 50 ? "..." : ""}`);
     }
 
     project.updatedAt = now();

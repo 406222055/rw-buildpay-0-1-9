@@ -18,7 +18,12 @@ const els = {
   acceptanceForm: document.querySelector("#acceptanceForm"),
   reviewForm: document.querySelector("#reviewForm"),
   settlementForm: document.querySelector("#settlementForm"),
-  payForm: document.querySelector("#payForm")
+  payForm: document.querySelector("#payForm"),
+  inspectionList: document.querySelector("#inspectionList"),
+  inspectionForm: document.querySelector("#inspectionForm"),
+  rectifyForm: document.querySelector("#rectifyForm"),
+  rectifyRecordSelect: document.querySelector("#rectifyRecordSelect"),
+  inspectionHint: document.querySelector("#inspectionHint")
 };
 
 function money(value) {
@@ -82,16 +87,26 @@ function badgeClass(status) {
   return "";
 }
 
+function inspectionBadgeClass(status) {
+  if (status === "confirmed") return "green";
+  if (status === "rectified") return "";
+  if (status === "pending") return "amber";
+  if (status === "overdue") return "red";
+  return "";
+}
+
 function renderStats() {
   const { stats } = state.data;
+  const overdueClass = stats.overdueInspections > 0 ? " overdue" : "";
   els.stats.innerHTML = [
-    ["项目数", stats.projectCount],
-    ["合同总额", money(stats.totalContract)],
-    ["已付金额", money(stats.totalPaid)],
-    ["待验收", stats.pendingAcceptance],
-    ["待结算", stats.pendingSettlement]
+    ["项目数", stats.projectCount, ""],
+    ["合同总额", money(stats.totalContract), ""],
+    ["已付金额", money(stats.totalPaid), ""],
+    ["待验收", stats.pendingAcceptance, ""],
+    ["待结算", stats.pendingSettlement, ""],
+    ["逾期问题", stats.overdueInspections, overdueClass]
   ]
-    .map(([label, value]) => `<div class="stat"><span>${label}</span><strong>${value}</strong></div>`)
+    .map(([label, value, cls]) => `<div class="stat${cls}"><span>${label}</span><strong>${value}</strong></div>`)
     .join("");
 }
 
@@ -121,12 +136,16 @@ function renderProjectList() {
 }
 
 function renderSummary(project) {
+  const overdueTag = project.overdueInspectionCount > 0
+    ? `<div class="overdue-tag">⚠ ${project.overdueInspectionCount} 项问题逾期未整改</div>`
+    : "";
   els.projectSummary.innerHTML = `
     <div class="summary-grid">
       <div class="summary-main">
         <h2>${project.name}</h2>
         <p>${project.code} · ${project.contractor} · ${project.supervisor}</p>
         <div class="progress-bar"><div class="progress-fill" style="width:${project.progress}%"></div></div>
+        ${overdueTag}
       </div>
       <div class="mini"><span>合同金额</span><strong>${money(project.contractAmount)}</strong></div>
       <div class="mini"><span>已支付</span><strong>${money(project.paidAmount)}</strong></div>
@@ -156,6 +175,72 @@ function renderFlow(project) {
     .join("");
 }
 
+function renderInspectionList(project) {
+  const records = [...(project.inspectionRecords || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const user = currentUser();
+
+  els.inspectionHint.textContent = records.length > 0
+    ? `共 ${records.length} 条记录，待整改 ${records.filter(r => r.status === "pending" || r.status === "overdue").length} 项`
+    : "现场问题跟踪与整改管理";
+
+  if (records.length === 0) {
+    els.inspectionList.innerHTML = `<div class="inspection-empty">暂无巡检记录</div>`;
+    return;
+  }
+
+  els.inspectionList.innerHTML = `
+    <div class="inspection-list">
+      ${records
+        .map(record => {
+          const overdueBadge = record.status === "overdue" ? '<span class="overdue-warning">⚠ 已逾期</span>' : "";
+          const canConfirm = (user.role === "supervisor" || user.role === "owner") && record.status === "rectified";
+          const canRectify = user.role === "contractor" && (record.status === "pending" || record.status === "overdue");
+          const confirmButton = canConfirm
+            ? `<button type="button" class="secondary" data-confirm="${record.id}">确认整改完成</button>`
+            : "";
+          const rectifyButton = canRectify
+            ? `<button type="button" data-rectify="${record.id}">填写整改回复</button>`
+            : "";
+
+          const replySection = record.rectificationReply
+            ? `<div class="inspection-reply">
+                <p><span class="label">整改回复：</span>${record.rectificationReply}</p>
+                <p style="margin-top: 6px; color: var(--muted); font-size: 13px;">
+                  回复人：${record.rectifiedBy} · ${dateTime(record.rectifiedAt)}
+                </p>
+              </div>`
+            : "";
+
+          return `
+            <div class="inspection-item ${record.status}">
+              <div class="inspection-head">
+                <strong>${record.problemDescription}</strong>
+                <span class="badge ${inspectionBadgeClass(record.status)}">${record.statusText}</span>
+              </div>
+              <div class="inspection-meta">
+                <span>提交人：${record.reportedBy}</span>
+                <span>提交时间：${dateTime(record.reportedAt)}</span>
+                <span>整改期限：${record.deadline}</span>
+                ${overdueBadge}
+              </div>
+              <div class="inspection-content">
+                <p><span class="label">整改要求：</span>${record.rectificationRequirement}</p>
+                ${replySection}
+              </div>
+              ${(confirmButton || rectifyButton) ? `
+                <div class="inspection-actions">
+                  ${rectifyButton}
+                  ${confirmButton}
+                </div>
+              ` : ""}
+            </div>
+          `;
+        })
+        .join("")}
+    </div>
+  `;
+}
+
 function renderTimeline(project) {
   const events = [...project.events].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   els.timeline.innerHTML = `
@@ -182,6 +267,7 @@ function setFormDisabled(form, disabled) {
 }
 
 function renderForms(project) {
+  const user = currentUser();
   els.progressForm.progress.value = project.progress;
   els.progressForm.stage.value = project.stage;
   els.progressForm.summary.value = "";
@@ -195,16 +281,31 @@ function renderForms(project) {
   els.settlementForm.reason.value = "";
   els.payForm.payComment.value = "";
 
+  els.inspectionForm.problemDescription.value = "";
+  els.inspectionForm.rectificationRequirement.value = "";
+  els.inspectionForm.deadline.value = "";
+  els.rectifyForm.rectificationReply.value = "";
+
   const hasPendingAcceptance = project.acceptanceRequests.some(item => item.status === "pending");
   const hasApprovedAcceptance = project.acceptanceRequests.some(item => item.status === "approved");
   const hasPendingSettlement = project.settlementRequests.some(item => item.status === "pending");
   const hasPaidSettlement = project.settlementRequests.some(item => item.status === "paid");
 
-  setFormDisabled(els.progressForm, project.status === "settled");
-  setFormDisabled(els.acceptanceForm, project.progress < 100 || hasPendingAcceptance || hasApprovedAcceptance);
-  setFormDisabled(els.reviewForm, !hasPendingAcceptance);
-  setFormDisabled(els.settlementForm, !hasApprovedAcceptance || hasPendingSettlement || hasPaidSettlement);
-  setFormDisabled(els.payForm, !hasPendingSettlement);
+  const pendingRecords = (project.inspectionRecords || []).filter(
+    item => item.status === "pending" || item.status === "overdue"
+  );
+  els.rectifyRecordSelect.innerHTML = '<option value="">请选择待整改问题</option>' +
+    pendingRecords.map(record =>
+      `<option value="${record.id}">${record.problemDescription.slice(0, 30)}${record.problemDescription.length > 30 ? "..." : ""}</option>`
+    ).join("");
+
+  setFormDisabled(els.progressForm, project.status === "settled" || user.role !== "contractor");
+  setFormDisabled(els.acceptanceForm, project.progress < 100 || hasPendingAcceptance || hasApprovedAcceptance || user.role !== "contractor");
+  setFormDisabled(els.reviewForm, !hasPendingAcceptance || (user.role !== "supervisor" && user.role !== "owner"));
+  setFormDisabled(els.settlementForm, !hasApprovedAcceptance || hasPendingSettlement || hasPaidSettlement || user.role !== "contractor");
+  setFormDisabled(els.payForm, !hasPendingSettlement || user.role !== "finance");
+  setFormDisabled(els.inspectionForm, user.role !== "supervisor");
+  setFormDisabled(els.rectifyForm, pendingRecords.length === 0 || user.role !== "contractor");
 }
 
 function render() {
@@ -215,6 +316,7 @@ function render() {
   renderProjectList();
   renderSummary(project);
   renderFlow(project);
+  renderInspectionList(project);
   renderTimeline(project);
   renderForms(project);
 }
@@ -319,6 +421,63 @@ function bindEvents() {
       showToast("结算已确认");
     } catch (error) {
       showToast(error.message, "error");
+    }
+  });
+
+  els.inspectionForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const project = currentProject();
+    const user = currentUser();
+    const body = formData(els.inspectionForm);
+    body.reportedBy = user.name;
+    try {
+      await postAction(`/api/projects/${project.id}/inspection`, body);
+      showToast("巡检记录已提交");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  });
+
+  els.rectifyForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const project = currentProject();
+    const user = currentUser();
+    const body = formData(els.rectifyForm);
+    body.rectifiedBy = user.name;
+    try {
+      await postAction(`/api/projects/${project.id}/inspection-rectify`, body);
+      showToast("整改回复已提交");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  });
+
+  els.inspectionList.addEventListener("click", async event => {
+    const rectifyBtn = event.target.closest("[data-rectify]");
+    const confirmBtn = event.target.closest("[data-confirm]");
+
+    if (rectifyBtn) {
+      const recordId = rectifyBtn.dataset.rectify;
+      els.rectifyRecordSelect.value = recordId;
+      els.rectifyForm.scrollIntoView({ behavior: "smooth", block: "center" });
+      els.rectifyForm.querySelector("textarea").focus();
+      return;
+    }
+
+    if (confirmBtn) {
+      const recordId = confirmBtn.dataset.confirm;
+      const project = currentProject();
+      const user = currentUser();
+      if (!confirm("确认该问题已整改完成？")) return;
+      try {
+        await postAction(`/api/projects/${project.id}/inspection-confirm`, {
+          recordId,
+          confirmedBy: user.name
+        });
+        showToast("整改已确认");
+      } catch (error) {
+        showToast(error.message, "error");
+      }
     }
   });
 }

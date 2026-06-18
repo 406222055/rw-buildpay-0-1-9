@@ -58,6 +58,14 @@
               <div class="flow" id="flow"></div>
             </section>
 
+            <section class="panel inspection-panel" id="inspectionPanel">
+              <div class="section-head">
+                <h2>监理巡检记录</h2>
+                <span class="hint" id="inspectionHint">现场问题跟踪与整改管理</span>
+              </div>
+              <div id="inspectionList"></div>
+            </section>
+
             <section class="actions-grid">
               <form class="panel form-panel" id="progressForm">
                 <div class="section-head">
@@ -115,12 +123,37 @@
                 <label>确认说明<textarea name="payComment" rows="3" required></textarea></label>
                 <button type="submit">确认结算</button>
               </form>
+
+              <form class="panel form-panel" id="inspectionForm">
+                <div class="section-head">
+                  <h2>提交巡检记录</h2>
+                  <span class="hint">监理</span>
+                </div>
+                <label>问题描述<textarea name="problemDescription" rows="3" required placeholder="请详细描述现场发现的问题"></textarea></label>
+                <label>整改要求<textarea name="rectificationRequirement" rows="3" required placeholder="请说明具体的整改要求和标准"></textarea></label>
+                <label>整改期限<input name="deadline" type="date" required /></label>
+                <button type="submit">提交巡检记录</button>
+              </form>
+
+              <form class="panel form-panel" id="rectifyForm">
+                <div class="section-head">
+                  <h2>整改回复</h2>
+                  <span class="hint">施工单位</span>
+                </div>
+                <label>选择问题
+                  <select name="recordId" id="rectifyRecordSelect" required>
+                    <option value="">请选择待整改问题</option>
+                  </select>
+                </label>
+                <label>整改回复<textarea name="rectificationReply" rows="4" required placeholder="请详细说明整改措施和完成情况"></textarea></label>
+                <button type="submit">提交整改回复</button>
+              </form>
             </section>
 
             <section class="panel timeline-panel">
               <div class="section-head">
                 <h2>过程记录</h2>
-                <span class="hint">进度、验收、结算留痕</span>
+                <span class="hint">进度、验收、结算、巡检留痕</span>
               </div>
               <div id="timeline"></div>
             </section>

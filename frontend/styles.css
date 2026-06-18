@@ -284,6 +284,10 @@ textarea:focus {
   background: var(--red);
 }
 
+.badge.blue {
+  background: var(--blue);
+}
+
 .detail {
   display: grid;
   gap: 16px;

@@ -89,10 +89,20 @@ function badgeClass(status) {
 
 function inspectionBadgeClass(status) {
   if (status === "confirmed") return "green";
-  if (status === "rectified") return "";
+  if (status === "rectified") return "blue";
   if (status === "pending") return "amber";
   if (status === "overdue") return "red";
   return "";
+}
+
+function inspectionStatusText(status) {
+  const map = {
+    pending: "待整改",
+    overdue: "逾期未回复",
+    rectified: "已整改待核验",
+    confirmed: "已确认"
+  };
+  return map[status] || status;
 }
 
 function renderStats() {
@@ -137,7 +147,7 @@ function renderProjectList() {
 
 function renderSummary(project) {
   const overdueTag = project.overdueInspectionCount > 0
-    ? `<div class="overdue-tag">⚠ ${project.overdueInspectionCount} 项问题逾期未整改</div>`
+    ? `<div class="overdue-tag">${project.overdueInspectionCount} 项问题逾期未整改</div>`
     : "";
   els.projectSummary.innerHTML = `
     <div class="summary-grid">
@@ -176,7 +186,7 @@ function renderFlow(project) {
 }
 
 function renderInspectionList(project) {
-  const records = [...(project.inspectionRecords || [])].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const records = [...(project.inspectionRecords || [])].sort((a, b) => new Date(b.reportedAt) - new Date(a.reportedAt));
   const user = currentUser();
 
   els.inspectionHint.textContent = records.length > 0
@@ -192,7 +202,7 @@ function renderInspectionList(project) {
     <div class="inspection-list">
       ${records
         .map(record => {
-          const overdueBadge = record.status === "overdue" ? '<span class="overdue-warning">⚠ 已逾期</span>' : "";
+          const overdueBadge = record.status === "overdue" ? '<span class="overdue-warning">已逾期</span>' : "";
           const canConfirm = (user.role === "supervisor" || user.role === "owner") && record.status === "rectified";
           const canRectify = user.role === "contractor" && (record.status === "pending" || record.status === "overdue");
           const confirmButton = canConfirm
@@ -215,7 +225,7 @@ function renderInspectionList(project) {
             <div class="inspection-item ${record.status}">
               <div class="inspection-head">
                 <strong>${record.problemDescription}</strong>
-                <span class="badge ${inspectionBadgeClass(record.status)}">${record.statusText}</span>
+                <span class="badge ${inspectionBadgeClass(record.status)}">${inspectionStatusText(record.status)}</span>
               </div>
               <div class="inspection-meta">
                 <span>提交人：${record.reportedBy}</span>

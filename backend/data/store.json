@@ -42,7 +42,7 @@
       "statusText": "施工中",
       "riskLevel": "中",
       "deadline": "2026-07-22",
-      "updatedAt": "2026-06-18T01:49:32.924Z",
+      "updatedAt": "2026-06-18T02:15:22.382Z",
       "progressReports": [
         {
           "id": "r-seed-1",
@@ -51,25 +51,12 @@
           "summary": "主路基层完成，亲水平台钢构安装完成 70%。",
           "blockers": "夜间噪声审批未批复，西侧铺装班组暂缓进场。",
           "reporter": "周承包",
-          "createdAt": "2026-06-18T01:47:08.359Z"
+          "createdAt": "2026-06-18T02:15:22.382Z"
         }
       ],
       "acceptanceRequests": [],
       "settlementRequests": [],
       "inspectionRecords": [
-        {
-          "id": "i-9ffc968f",
-          "problemDescription": "测试问题：现场材料堆放混乱",
-          "rectificationRequirement": "请在24小时内整理完毕，分类堆放并标识",
-          "deadline": "2026-06-19",
-          "status": "pending",
-          "statusText": "待整改",
-          "reportedBy": "许监理",
-          "reportedAt": "2026-06-18T01:49:32.924Z",
-          "rectificationReply": "",
-          "rectifiedBy": "",
-          "rectifiedAt": ""
-        },
         {
           "id": "i-seed-1",
           "problemDescription": "西侧边坡临边防护缺失，存在人员坠落风险。",
@@ -78,7 +65,7 @@
           "status": "overdue",
           "statusText": "逾期未回复",
           "reportedBy": "许监理",
-          "reportedAt": "2026-06-13T01:47:08.360Z",
+          "reportedAt": "2026-06-13T02:15:22.383Z",
           "rectificationReply": "",
           "rectifiedBy": "",
           "rectifiedAt": ""
@@ -104,26 +91,19 @@
           "status": "rectified",
           "statusText": "已整改待核验",
           "reportedBy": "许监理",
-          "reportedAt": "2026-06-08T01:47:08.360Z",
+          "reportedAt": "2026-06-08T02:15:22.383Z",
           "rectificationReply": "已按要求完成整改，所有破损线缆已更换，配电箱已加装漏电保护器。",
           "rectifiedBy": "周承包",
-          "rectifiedAt": "2026-06-16T01:47:08.360Z"
+          "rectifiedAt": "2026-06-16T02:15:22.383Z"
         }
       ],
       "events": [
         {
-          "id": "e-e5c016b4",
-          "type": "巡检记录",
-          "actor": "许监理",
-          "message": "新增巡检问题：测试问题：现场材料堆放混乱",
-          "createdAt": "2026-06-18T01:49:32.924Z"
-        },
-        {
-          "id": "e-af59f164",
+          "id": "e-e7bda633",
           "type": "立项",
           "actor": "系统",
           "message": "项目已进入施工进度跟踪。",
-          "createdAt": "2026-06-18T01:47:08.359Z"
+          "createdAt": "2026-06-18T02:15:22.382Z"
         }
       ]
     },
@@ -143,7 +123,7 @@
       "statusText": "待验收",
       "riskLevel": "低",
       "deadline": "2026-06-29",
-      "updatedAt": "2026-06-18T01:47:08.359Z",
+      "updatedAt": "2026-06-18T02:15:22.382Z",
       "progressReports": [
         {
           "id": "r-seed-2",
@@ -152,7 +132,7 @@
           "summary": "屋面防水、墙面修补和电路整理均已完成。",
           "blockers": "等待建设单位组织联合验收。",
           "reporter": "周承包",
-          "createdAt": "2026-06-18T01:47:08.359Z"
+          "createdAt": "2026-06-18T02:15:22.382Z"
         }
       ],
       "acceptanceRequests": [
@@ -163,7 +143,7 @@
           "status": "pending",
           "statusText": "待验收",
           "requestedBy": "周承包",
-          "requestedAt": "2026-06-18T01:47:08.359Z",
+          "requestedAt": "2026-06-18T02:15:22.382Z",
           "reviewedBy": "",
           "reviewedAt": "",
           "comment": ""
@@ -179,19 +159,19 @@
           "status": "confirmed",
           "statusText": "已确认",
           "reportedBy": "许监理",
-          "reportedAt": "2026-06-03T01:47:08.360Z",
+          "reportedAt": "2026-06-03T02:15:22.383Z",
           "rectificationReply": "已将走廊灯具全部调整至2.9米高度，满足安全要求。",
           "rectifiedBy": "周承包",
-          "rectifiedAt": "2026-06-06T01:47:08.360Z"
+          "rectifiedAt": "2026-06-06T02:15:22.383Z"
         }
       ],
       "events": [
         {
-          "id": "e-0c76fab3",
+          "id": "e-4dc0c970",
           "type": "验收申请",
           "actor": "周承包",
           "message": "提交教学楼二至四层修缮工程验收。",
-          "createdAt": "2026-06-18T01:47:08.359Z"
+          "createdAt": "2026-06-18T02:15:22.382Z"
         }
       ]
     }
